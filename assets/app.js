@@ -31,7 +31,7 @@
   var categoryIds = new Set(categories.map(function (c) { return c.id; }));
 
   function cat(id) {
-    return catById.get(id) || categories[0] || { id: "bt", name: "未分类", color: "#2ee6c6" };
+    return catById.get(id) || categories[0] || { id: "db", name: "未分类", color: "#2ee6c6" };
   }
 
   function esc(value) {
@@ -188,8 +188,8 @@
 
   function quickCards() {
     var items = [
-      { title: "服务器加固", desc: "管理入口、SSH、Web、数据库与防火墙", href: "#/kb/bt-harden", color: "#2ee6c6", icon: "01" },
-      { title: "网站与 HTTPS", desc: "站点、PHP/MySQL、证书与跳转", href: "#/kb/bt-site", color: "#6ba8ff", icon: "02" },
+      { title: "等保合规", desc: "定级备案、标准框架、测评流程与整改", href: "#/kb/db-basics", color: "#2ee6c6", icon: "01" },
+      { title: "测评与判定", desc: "访谈、核查、测试与四值判定", href: "#/kb/db-assessment", color: "#6ba8ff", icon: "02" },
       { title: "Web 漏洞", desc: "SQL 注入、XSS/CSRF 与配置基线", href: "#/kb/web-sqli", color: "#f5bd4f", icon: "03" },
       { title: "应急响应", desc: "日志、取证、遏制与恢复", href: "#/kb/ops-ir", color: "#4ade80", icon: "04" },
       { title: "命令速查", desc: "排查/加固命令，可直接复制", href: "#/commands", color: "#b18cff", icon: "05" }
@@ -230,9 +230,9 @@
     view.innerHTML =
       '<section class="hero">' +
         '<div class="hero-copy">' +
-          '<p class="eyebrow"><span class="live-dot"></span> BT PANEL × SECURITY KB</p>' +
+          '<p class="eyebrow"><span class="live-dot"></span> MLPS × SECURITY KB</p>' +
           "<h1>让服务器安全基线，<br><span class=\"grad-text\">第一次就写对。</span></h1>" +
-          '<p class="hero-lead">基于宝塔面板的网络安全知识库：从安装加固、站点与 HTTPS，到 Web 漏洞、渗透测试与应急响应——可操作、可复核。</p>' +
+          '<p class="hero-lead">等保合规与攻防实战知识库：从定级备案、标准框架与测评整改，到 Web 漏洞、渗透测试与应急响应——可操作、可复核。</p>' +
           '<div class="hero-actions">' +
             '<a class="btn btn-primary" href="#/kb">浏览知识库 <span>→</span></a>' +
             '<a class="btn btn-ghost" href="#/commands">命令速查</a>' +
@@ -338,7 +338,7 @@
         '<p class="lead">' +
           (category
             ? "聚焦 " + esc(cat(category).name) + "：从基线到实操，按问题检索与阅读。"
-            : "从宝塔面板基线到 Web 防御、渗透测试与应急，按问题检索与阅读。") +
+            : "从等保合规基线到 Web 防御、渗透测试与应急，按问题检索与阅读。") +
         "</p>" +
         '<div class="filter-row">' + chips + "</div>" +
       "</div>" +
