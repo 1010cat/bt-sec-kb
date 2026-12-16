@@ -24,6 +24,9 @@
   var navCount = document.getElementById("nav-kb-count");
   if (navCount) navCount.textContent = String(articles.length);
 
+  var navProtoCount = document.getElementById("nav-proto-count");
+  if (navProtoCount) navProtoCount.textContent = String(protocols.length);
+
   var catById = new Map(categories.map(function (c) { return [c.id, c]; }));
   var categoryIds = new Set(categories.map(function (c) { return c.id; }));
 
@@ -94,7 +97,7 @@
   }
 
   function protocolText(p) {
-    return (p.name + " " + (p.alt || "") + " " + p.port + " " + p.transport + " " + p.layer + " " + p.tag + " " + p.desc).toLowerCase();
+    return (p.name + " " + (p.alt || "") + " " + p.port + " " + p.transport + " " + p.layer + " " + p.tag + " " + (p.desc || "") + " " + (p.explain || "") + " " + (p.security || "")).toLowerCase();
   }
 
   function toast(message) {
@@ -433,7 +436,7 @@
                 "<td><strong>" + hlText(p.name, terms) + "</strong>" + (p.tag ? '<span class="proto-tag">' + esc(p.tag) + "</span>" : "") + "</td>" +
                 '<td class="mono">' + esc(p.port) + "</td>" +
                 "<td>" + esc(p.layer) + "</td>" +
-                "<td>" + esc(p.desc) + "</td>" +
+                "<td>" + esc(p.desc) + (p.explain ? ' <span class="proto-snip">' + esc(p.explain) + "</span>" : "") + "</td>" +
               "</tr>";
             }).join("") +
             "</tbody></table></div>" +
@@ -819,18 +822,36 @@
           '<div class="table-wrap"><table class="proto-table">' +
             "<thead><tr><th>协议</th><th>端口/编号</th><th>传输</th><th>说明</th></tr></thead>" +
             "<tbody>" +
-            group.map(function (p) {
-              return "<tr>" +
-                "<td><strong>" + hlText(p.name, terms) + "</strong>" + (p.tag ? '<span class="proto-tag">' + esc(p.tag) + "</span>" : "") + "</td>" +
+            group.map(function (p, i) {
+              var hasDetail = !!(p.explain || p.security);
+              var pi = protocols.indexOf(p);
+              return "<tr class=\"proto-row" + (hasDetail ? " has-detail\" data-proto-i=\"" + pi + "\"" : "") + ">" +
+                "<td><strong>" + hlText(p.name, terms) + "</strong>" + (p.tag ? '<span class="proto-tag">' + esc(p.tag) + "</span>" : "") + (hasDetail ? '<span class="proto-open-hint">详解 +</span>' : "") + "</td>" +
                 '<td class="mono">' + esc(p.port) + "</td>" +
                 "<td>" + esc(p.transport) + "</td>" +
                 "<td>" + esc(p.desc) + "</td>" +
-              "</tr>";
+              "</tr>" +
+              (hasDetail
+                ? '<tr class="proto-detail-row" data-proto-d="' + pi + '"><td colspan="4"><div class="proto-detail">' +
+                    '<p class="proto-detail-explain"><span class="proto-detail-label">原理与应用</span>' + esc(p.explain || "") + "</p>" +
+                    '<p class="proto-detail-security"><span class="proto-detail-label">安全要点</span>' + esc(p.security || "") + "</p>" +
+                  "</div></td></tr>"
+                : "");
             }).join("") +
             "</tbody></table></div>" +
         "</section>";
     });
     listEl.innerHTML = html;
+
+    listEl.querySelectorAll(".proto-row.has-detail").forEach(function (tr) {
+      tr.addEventListener("click", function () {
+        var idx = tr.getAttribute("data-proto-i");
+        var detail = listEl.querySelector('.proto-detail-row[data-proto-d="' + idx + '"]');
+        var wasOpen = tr.classList.contains("open");
+        tr.classList.toggle("open", !wasOpen);
+        if (detail) detail.classList.toggle("open", !wasOpen);
+      });
+    });
   }
 
   function renderGlossary() {
@@ -981,6 +1002,7 @@
     window.scrollTo(0, 0);
     syncSearchInput();
     updateProgress();
+    runFx();
   }
 
   function closeNav() {
@@ -1184,6 +1206,33 @@
         start();
       });
     }
+  }
+
+  function animateCount(el) {
+    if (!el || el.dataset.counted === "1") return;
+    var target = parseInt(el.textContent.replace(/[^\d]/g, ""), 10);
+    if (isNaN(target)) return;
+    el.dataset.counted = "1";
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { el.textContent = String(target); return; }
+    var t0 = null;
+    var dur = 700;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var k = Math.min(1, (ts - t0) / dur);
+      var eased = 1 - Math.pow(1 - k, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (k < 1) window.requestAnimationFrame(step);
+      else el.textContent = String(target);
+    }
+    window.requestAnimationFrame(step);
+  }
+
+  function runFx() {
+    document.querySelectorAll(".stat-num").forEach(function (el) {
+      el.dataset.counted = "0";
+      animateCount(el);
+    });
   }
 
   function updateProgress() {
