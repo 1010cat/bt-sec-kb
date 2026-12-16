@@ -1,16 +1,16 @@
 const KB_META = {
   name: "BT-SEC",
   title: "BT-SEC 网络安全知识库",
-  description: "基于宝塔面板的网络安全知识库：服务器加固、Web 防御、渗透测试与应急响应。",
-  version: "1.2"
+  description: "等保合规、服务器加固、Web 防御、渗透测试与应急响应的实战知识库。",
+  version: "1.4"
 };
 
 const KB_CATEGORIES = [
   {
-    id: "bt",
-    name: "宝塔专区",
-    en: "BT PANEL",
-    desc: "面板安装、加固、站点、日志与备份的实操顺序。",
+    id: "db",
+    name: "等保合规",
+    en: "MLPS / EQUAL PROTECTION",
+    desc: "定级备案、标准要求、测评流程与整改证据。",
     color: "#2ee6c6"
   },
   {
@@ -231,7 +231,13 @@ const KB_GLOSSARY = [
   { term: "数字签名", def: "用私钥生成签名、用公钥验证，辅助确认来源与完整性。" },
   { term: "密钥管理", def: "生成、存储、轮换、授予与销毁密钥的全过程，通常比算法选择更关键。" },
   { term: "纵深/分段", def: "通过网络与信任边界分段，限制一个节点被攻破后的传播范围。" },
-  { term: "RPO/RTO", def: "恢复点目标（可接受数据损失）与恢复时间目标（可接受中断时间），备份与演练的设计依据。" }
+  { term: "RPO/RTO", def: "恢复点目标（可接受数据损失）与恢复时间目标（可接受中断时间），备份与演练的设计依据。" },
+  { term: "等级保护（MLPS）", def: "网络安全等级保护制度：按重要程度分五级，实行定级、备案、建设整改、等级测评与监督检查的闭环管理。" },
+  { term: "定级备案", def: "确定系统等级（一至五级）并向公安机关备案；三级及以上需专家评审，备案后取得备案证明。" },
+  { term: "等级测评", def: "测评机构依据 GB/T 28448 对已备案系统开展测评，对控制项给出符合/部分符合/不符合/不适用判定并出具测评报告。" },
+  { term: "GB/T 22239-2019", def: "等保2.0《网络安全等级保护基本要求》：安全通用要求加云计算、移动互联、物联网、工控四类扩展要求。" },
+  { term: "四值判定", def: "测评结果记录中单项控制点的判定口径：符合、部分符合、不符合、不适用。" },
+  { term: "安全责任主体", def: "对系统安全负首要责任的运营使用单位，负责定级、备案、整改与配合检查。" }
 ];
 
 const KB_COMMANDS = [
@@ -328,6 +334,19 @@ const KB_COMMANDS = [
       { cmd: "rsync -avz --delete src/ user@host:/dst/", desc: "增量同步到远程", note: "--delete 危险，先 --dry-run。" },
       { cmd: "scp -r dir user@host:/path", desc: "递归传输目录", note: "走 SSH 加密通道。" },
       { cmd: "zip -r site.zip dir", desc: "打包为 zip", note: "Windows 环境常见格式。" }
+    ]
+  },
+  {
+    group: "等保核查",
+    items: [
+      { cmd: "grep -E \"PASS_MAX_DAYS|PASS_MIN_DAYS|PASS_MIN_LEN|PASS_WARN_AGE\" /etc/login.defs", desc: "口令策略基线核查", note: "核查口令最长使用期限、最短长度与到期提醒四项。" },
+      { cmd: "grep -E \"^(PermitRootLogin|PasswordAuthentication|MaxAuthTries)\" /etc/ssh/sshd_config", desc: "SSH 登录基线核查", note: "PermitRootLogin 建议为 no，配合 sudo 使用。" },
+      { cmd: "systemctl is-active auditd && auditctl -s", desc: "审计服务与规则状态", note: "审计未开启或未转存是高频不符合项。" },
+      { cmd: "timedatectl status | grep -iE \"synchronized|NTP\"", desc: "时间同步核查", note: "日志关联与证书有效期依赖准确时间。" },
+      { cmd: "last -10; lastb -10", desc: "登录成功/失败记录", note: "核查登录失败处理策略是否生效。" },
+      { cmd: "crontab -l 2>/dev/null; cat /etc/crontab", desc: "备份/更新计划任务", note: "确认备份计划存在且最近执行成功。" },
+      { cmd: "ss -lntup", desc: "监听端口盘点", note: "对照业务清单核查是否有非必要端口开放。" },
+      { cmd: "find /var/log -type f -mtime -30 | wc -l", desc: "日志留存粗查", note: "日志留存期限按等级要求，一般不少于六个月。" }
     ]
   }
 ];
