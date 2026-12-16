@@ -1349,7 +1349,97 @@ sha256sum package.tar.gz</code></pre>
 <li>第三方责任、通知与退出方案清晰。</li>
 </ul>
 `
-  }
+  },
+{
+  "id": "net-wifi",
+  "title": "Wi-Fi 无线安全：WPA2/WPA3 与常见攻击",
+  "cat": "fund",
+  "summary": "对比 WPA2 与 WPA3 认证机制，梳理抓包、欺骗、降级攻击面与加固要点。",
+  "tags": [
+    "无线",
+    "WPA3",
+    "加密",
+    "认证"
+  ],
+  "updated": "2026-12-16",
+  "read": 7,
+  "body": "<h2>WPA2 与 WPA3 的核心差异</h2><p>WPA2 通过四次握手（4-Way Handshake）完成认证，数据面使用 CCMP/AES 加密。其主要短板有三：一是 PSK 模式下，攻击者只要捕获握手包或 PMKID，就能离线暴力猜解口令；二是 KRACK 等密钥重装漏洞曾动摇协议信心；三是管理帧默认不加密（802.11w 为可选项），伪造去认证帧（Deauth）几乎零成本。</p><p>WPA3 引入 SAE（对等同时认证）替代 PSK，单次抓包不再携带可直接离线破解的密钥材料；同时强制启用 PMF（802.11w）保护管理帧，WPA3-Enterprise 还支持 192 位安全级别。但 WPA3 存在实现层问题（如 Dragonblood 系列），且为兼容旧设备普遍开启过渡模式，攻击者可通过降级把网络拉回 WPA2 再走老路。</p><h2>PSK 与企业认证</h2><ul><li><strong>PSK 模式：</strong>全体用户共享同一口令，口令泄露即全网失守，也无法区分连接者身份。适合家庭与小规模场景，口令使用 12 位以上随机字符并定期更换。</li><li><strong>WPA2/WPA3-Enterprise：</strong>基于 802.1X 与 RADIUS 做账户级认证，常见 EAP-PEAP（服务器证书加口令）与 EAP-TLS（双向证书）。企业优先选 EAP-TLS：口令不出现在无线链路上，抗钓鱼与离线爆破能力最强。</li><li>无论何种模式，AP 管理接口都应与业务 SSID 分离，并限制管理来源 IP。</li></ul><h2>常见攻击面</h2><ul><li><strong>抓包与离线破解：</strong>监听模式下捕获握手或 PMKID，再用 hashcat 跑字典，是 PSK 网络最典型的攻击路径。</li><li><strong>去认证与重连：</strong>伪造 Deauth 帧踢掉合法客户端，逼迫其重连以捕获握手，或直接用于干扰业务。</li><li><strong>欺骗 AP：</strong>Evil Twin 架设同名同参数热点，诱骗客户端接入后嗅探流量或弹伪造认证页；KARMA 类攻击则响应任意探测请求。</li><li><strong>降级与配置弱点：</strong>WPA3 过渡模式降级、PMF 未启用、弱口令、WPS PIN 漏洞（老设备）、默认管理口令。</li></ul><pre class=\"code\"><code># 开启监听模式并抓包（网卡与驱动需支持）sudo airmon-ng start wlan0sudo airodump-ng wlan0mon --band abg --write cap# 捕获 PMKID（无需等待客户端重连）sudo hcxdumptool -i wlan0mon -o pmkid.pcapng --enable_status=1hcxpcapngtool -o pmkid.22000 pmkid.pcapng# 离线爆破（字典自备，仅用于授权测试）hashcat -m 22000 pmkid.22000 wordlist.txt</code></pre><div class=\"callout warn\">  <div class=\"callout-title\">无线攻击必须先拿到授权</div>  <p>抓包、去认证与 Evil Twin 都会影响第三方网络。以上工具仅限自有环境或书面授权的渗透测试，未经授权监听与干扰他人无线网络违法。</p></div><h2>审计与加固</h2><ol><li><strong>网络侧：</strong>统一启用 WPA3 或 WPA2-Enterprise 并强制 PMF；仍用 WPA2-PSK 时优先保证口令长度与随机性，关闭 WPS。</li><li><strong>AP 侧：</strong>及时升级固件，客户端全兼容后关闭过渡模式；管理接口走带外 VLAN 并限定来源 IP，下线多余 SSID。</li><li><strong>客户端侧：</strong>禁止自动连接开放网络；在企业网络推送 CA 证书并要求校验服务器证书，防中间人。</li><li><strong>监测侧：</strong>部署 WIDS/WIPS 定期扫描 Rogue AP、异常 Deauth 与伪造 SSID，并关联交换机端口溯源。</li></ol>"
+},
+{
+  "id": "dns-security",
+  "title": "DNS 安全：劫持、隧道与 DNSSEC",
+  "cat": "fund",
+  "summary": "解析链路风险、劫持投毒与隧道检测，以及 DNSSEC/DoH/DoT 落地。",
+  "tags": [
+    "DNS",
+    "劫持",
+    "DNSSEC",
+    "DoH"
+  ],
+  "updated": "2026-12-16",
+  "read": 7,
+  "body": "<h2>解析链路与风险点</h2><p>一次域名解析依次经过客户端存根解析器、本机 hosts 文件、递归解析器与权威服务器，中间还可能被运营商设备介入。每一段都可能被影响：hosts 文件被篡改、递归解析器被投毒、权威服务器记录被修改、路径上的中间设备劫持 53 端口流量。排查 DNS 异常的第一步，是确认“当前到底是谁在应答”。</p><h2>缓存投毒与劫持</h2><ul><li><strong>缓存投毒：</strong>经典 Kaminsky 攻击通过猜测事务 ID 向递归解析器注入伪造应答，把域名指向攻击者 IP。现代解析器已启用源端口随机化与 DNSSEC 验证，风险显著降低，但配置错误的旧解析器仍是目标。</li><li><strong>劫持：</strong>包括本机 hosts 与解析配置被改、路由器 DNS 被篡改、运营商劫持 NXDOMAIN 弹广告页，以及仿冒递归服务器的中间人攻击。内网场景中，控制 DHCP 即可向全网分发恶意 DNS 服务器。</li><li><strong>判定方法：</strong>用多个独立通道对比解析结果（公共解析器、DoH、权威服务器直查），并核对应答来源与 TTL 是否异常。</li></ul><pre class=\"code\"><code># 对比不同解析器的结果，判断是否存在劫持dig example.com A +short @223.5.5.5dig example.com A +short @8.8.8.8# 直查权威服务器并附带 DNSSEC 记录dig example.com A +dnssec +trace</code></pre><h2>DNS 隧道识别思路</h2><p>隧道把其他协议的数据编码进 DNS 查询，以绕过防火墙外传数据或实现远程控制。常见特征：子域名异常长且随机（熵值高）、TXT/NULL 记录频繁且体量大、查询量低但持续不断、流量集中在极少数域名、NXDOMAIN 比例异常。检测思路：对解析日志统计子域长度、熵值与每域名查询频率，与历史基线比对；发现可疑域名后再用流量侧数据验证其上下行行为。企业出口应把 53 端口流量强制收敛到内部解析器，切断隧道的直连通道。</p><h2>DNSSEC、DoH 与 DoT 落地</h2><div class=\"table-wrap\"><table><thead><tr><th>方案</th><th>作用</th><th>落地注意</th></tr></thead><tbody><tr><td>DNSSEC</td><td>验证应答完整性，防篡改与投毒</td><td>递归侧开启验证；权威域做好签名与密钥轮换，防止签名过期</td></tr><tr><td>DoT</td><td>853 端口加密解析，防窃听</td><td>端口独立便于出口管控，中间设备需放行</td></tr><tr><td>DoH</td><td>HTTPS 承载解析，防窃听与干扰</td><td>与网页流量同形，浏览器自建 DoH 可能绕过企业策略，需统一管控</td></tr></tbody></table></div><p>建议落地顺序：先收敛出口，让内部解析器统一对外递归，53 与 853 端口只允许解析器使用；再按域启用 DNSSEC 验证；对隐私敏感的对外查询启用 DoT 或 DoH，并在终端统一配置解析策略，避免浏览器各自为政绕过审计。</p><div class=\"callout info\">  <div class=\"callout-title\">DNSSEC 防篡改，不防偷看</div>  <p>DNSSEC 保证应答未被修改，但解析内容仍是明文传输；需要隐私保护时应叠加 DoT 或 DoH。两者解决的问题不同，通常组合使用而非二选一。</p></div>"
+},
+{
+  "id": "net-segmentation",
+  "title": "网络分段与纵深防御：VLAN、ACL 与零信任",
+  "cat": "ops",
+  "summary": "从 VLAN 隔离与 ACL 策略到最小权限分段，谈纵深防御与零信任落地要点。",
+  "tags": [
+    "网络架构",
+    "VLAN",
+    "ACL",
+    "零信任"
+  ],
+  "updated": "2026-12-16",
+  "read": 7,
+  "body": "<h2>为什么要分段</h2><p>平网结构下，一台终端被攻破即可横向直达全网。分段把网络按信任级别切成多个区域，缩小单点失陷后的活动范围，也让 ACL、入侵检测与审计策略可以按段细化。分段不是一次性配置，而是伴随业务变化的持续工程。</p><h2>VLAN 隔离</h2><ul><li><strong>按角色划分：</strong>典型分法为服务器区、办公区、访客区、管理区与 DMZ，必要时按部门或合规域再细分，并为每段规划独立网段。</li><li><strong>配置要点：</strong>接入端口设为 access 并绑定单一 VLAN；管理流量走独立管理 VLAN 并限制来源；本征 VLAN 不与业务 VLAN 复用；未使用端口 shutdown 或放入黑洞 VLAN。</li><li><strong>边界认知：</strong>VLAN 只做二层隔离，跨段互通依靠路由与 ACL 控制，两者缺一不可。</li></ul><pre class=\"code\"><code># 交换机示例：创建 VLAN 并划分接入端口（命令因厂商而异）vlan 20 name IT-Officeexitinterface GigabitEthernet1/0/10 switchport mode access switchport access vlan 20 spanning-tree portfast</code></pre><h2>ACL 与防火墙策略设计</h2><ol><li><strong>默认拒绝：</strong>采用白名单思路，只放行明确业务，末尾默认丢弃并记日志。</li><li><strong>最小放行：</strong>五元组精确到源与目的 IP、端口、协议，避免大段 any-any 放行；服务器出方向流量同样收敛，防止失陷后反向出网。</li><li><strong>分层落地：</strong>核心防火墙管区域间流量，交换机 ACL 管段内东西向流量，主机防火墙做最后防线，三层规则各司其职。</li><li><strong>变更管理：</strong>规则带编号与备注，上线前在测试路径验证，定期审查并清理僵尸规则。</li></ol><pre class=\"code\"><code># 主机侧默认拒绝示例（Linux iptables）iptables -P INPUT DROPiptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPTiptables -A INPUT -p tcp --dport 22 -s 10.0.2.0/24 -j ACCEPT</code></pre><h2>最小权限与零信任</h2><p>零信任不把“内网”本身当作信任凭证：任何访问都先验证身份、设备与上下文，再按策略放行最小资源。落地常见路径：先梳理资产与访问关系，明确谁需要访问谁；再用微隔离让同段主机互不直接通信，策略跟随工作负载而非网段；管理面（交换机、堡垒机、带外口）单独成区并强制多因素认证。零信任与分段并不互斥：分段提供粗粒度边界，零信任在边界内做细粒度控制。</p><h2>运维注意</h2><ul><li><strong>基线文档：</strong>VLAN 编号、网段、网关、ACL 规则与责任人全部入档，变更留痕。</li><li><strong>回滚预案：</strong>调整 VLAN 或防火墙前先确认管理通道可用，保留带外访问，避免把自己锁在网外。</li><li><strong>持续验证：</strong>周期性比对“应开端口”与规则命中日志，防止规则写了却没生效。</li><li><strong>监控告警：</strong>对跨区访问尝试、ACL 拒绝高频事件、新设备入网设置告警，异常即排查。</li></ul><div class=\"callout warn\">  <div class=\"callout-title\">改网络前先保住管理通道</div>  <p>调整 VLAN、ACL 或路由前，先验证管理网段可达性并保留带外管理口；在非关键时段操作，准备好回滚命令，避免把运维自己隔离在网外。</p></div>"
+},
+{
+  "id": "vuln-fileupload",
+  "title": "文件上传与命令注入：检测与修复",
+  "cat": "web",
+  "summary": "梳理文件上传与命令注入的成因、绕过与检测思路，给出从校验到隔离的修复清单。",
+  "tags": [
+    "文件上传",
+    "命令注入",
+    "RCE",
+    "WAF"
+  ],
+  "updated": "2026-12-16",
+  "read": 8,
+  "body": "<h2>为什么放一起讲</h2>\n<p>文件上传与命令注入常常是一条攻击链的两端：攻击者先利用上传点落地脚本，再通过参数注入执行命令，最终拿到服务器权限。两者成因相似——都是把用户输入当成了可执行内容——因此检测与修复的思路可以统一：默认不信任、最小化执行、全程留痕。</p>\n\n<h2>上传点的四类风险</h2>\n<ul>\n<li><strong>类型校验。</strong> 只检查 Content-Type 或扩展名黑名单容易被绕过；应做服务端白名单，同时校验扩展名与文件头。</li>\n<li><strong>大小与频率。</strong> 不限制大小会耗尽磁盘，不限制频率会被当作中转站；按业务设定上限与频控。</li>\n<li><strong>路径与命名。</strong> 文件名可控可引发路径穿越与覆盖；服务端随机重命名，落盘路径放在 Web 根目录之外。</li>\n<li><strong>解析与执行。</strong> 上传目录被当作可执行目录、旧解析漏洞与双扩展名，都会让图片被当成脚本执行；上传内容应静态化。</li>\n</ul>\n\n<div class=\"table-wrap\">\n<table>\n<thead><tr><th>风险点</th><th>常见问题</th><th>基线要求</th></tr></thead>\n<tbody>\n<tr><td>类型</td><td>黑名单、只认 MIME</td><td>扩展名与文件头双重白名单</td></tr>\n<tr><td>大小</td><td>无上限、可断点续传</td><td>设定上限与单位时间频控</td></tr>\n<tr><td>路径</td><td>文件名可控、穿越</td><td>随机重命名、目录与解析隔离</td></tr>\n<tr><td>解析</td><td>目录可执行、解析漏洞</td><td>静态化、禁止脚本执行</td></tr>\n</tbody>\n</table>\n</div>\n\n<h2>命令注入的成因与修复</h2>\n<p>应用把用户输入拼接进 shell 命令，或传给 <code>system</code>、<code>exec</code> 一类函数时，分号、管道、与或符等元字符就能截断原命令并追加新命令。修复顺序是：先消除拼接，再谈过滤。</p>\n\n<pre class=\"code\"><code># 不安全：直接拼接用户输入（禁止）\nsystem(\"ping -c 1 \" . $host);\n\n# 修复一：白名单，只允许域名与 IP 字符\nif (!preg_match(\"/^[a-zA-Z0-9.-]+$/\", $host)) { exit(\"invalid host\"); }\n\n# 修复二：转义后拼接，仅作补充而非替代\n$host = escapeshellarg($host);\nsystem(\"ping -c 1 \" . $host);</code></pre>\n\n<p>更彻底的方案是改用不经过 shell 的接口（例如参数数组方式启动进程），并在应用层实现功能白名单：需要哪些命令、参数范围是什么，事先定义清楚。</p>\n\n<h2>绕过与检测思路</h2>\n<ul>\n<li><strong>常见绕过。</strong> 大小写与双扩展名、伪造 Content-Type、图片马配合解析漏洞、畸形编码与分块上传绕过 WAF。</li>\n<li><strong>检测信号。</strong> 上传接口出现脚本类扩展名、上传后短时间内同一路径被请求、响应出现命令执行特征，都应触发告警。</li>\n<li><strong>落地扫描。</strong> 定期用静态特征与行为特征扫描 Web 目录，重点看可写目录中的新增文件与异常修改时间。</li>\n<li><strong>命令侧监控。</strong> 记录高危函数调用与参数，对 Web 进程拉起 shell、下载执行类进程的行为做基线比对。</li>\n</ul>\n\n<h2>防御清单</h2>\n<ul class=\"checklist\">\n<li>类型用扩展名加文件头双重白名单，校验在服务端完成。</li>\n<li>限制大小与频率；文件名随机生成，保存路径与解析入口隔离。</li>\n<li>上传目录禁止执行脚本，静态资源走独立域名或对象存储。</li>\n<li>命令执行收口到统一函数，禁止散落的 system/exec 拼接。</li>\n<li>开启 WAF 与 RASP 作为补偿控制，规则针对上传与注入特征持续更新。</li>\n<li>保留上传、访问与命令执行日志，时间同步，异常可回溯。</li>\n</ul>\n\n<div class=\"callout warn\">\n  <div class=\"callout-title\">先止血再优化</div>\n  <p>发现疑似 webshell 时，第一步是隔离与阻断：下线入口、禁止该目录执行、保留现场日志，再启动根因排查。不要未取证就删除文件。</p>\n</div>"
+},
+{
+  "id": "sec-data",
+  "title": "数据安全落地：分级、加密与生命周期",
+  "cat": "fund",
+  "summary": "从分级到加密选型、密钥管理、备份销毁与合规证据，给出数据安全落地顺序。",
+  "tags": [
+    "数据安全",
+    "加密",
+    "分级",
+    "合规"
+  ],
+  "updated": "2026-12-16",
+  "read": 7,
+  "body": "<h2>先分级，再谈保护</h2>\n<p>数据安全的第一步不是加密，而是弄清自己有什么数据、在哪里、有多敏感。分级让资源投向与风险匹配：公开数据只需完整性与可用性，核心数据则需要全链路加密与访问审计。分级粒度建议到字段级，而不是只到库表级。</p>\n\n<div class=\"table-wrap\">\n<table>\n<thead><tr><th>级别</th><th>示例</th><th>典型保护要求</th></tr></thead>\n<tbody>\n<tr><td>公开</td><td>产品介绍、公开报告</td><td>防篡改、可追溯</td></tr>\n<tr><td>内部</td><td>组织架构、内部流程</td><td>访问控制、操作审计</td></tr>\n<tr><td>敏感</td><td>手机号、地址、交易记录</td><td>加密存储、最小权限、脱敏</td></tr>\n<tr><td>核心</td><td>密钥、身份凭证、商业机密</td><td>全链路加密、强审计、双人复核</td></tr>\n</tbody>\n</table>\n</div>\n\n<p>分级结果要落到访问控制矩阵：谁能读、谁能改、谁能导出，逐级收敛；字段级敏感数据在展示、导出与日志中同步脱敏，避免分级只停留在文档里。</p>\n\n<h2>静态与传输加密选型</h2>\n<ul>\n<li><strong>静态加密。</strong> 磁盘或卷加密解决介质丢失问题，字段级加密解决越权访问问题，数据库透明加密作为纵深补充。应用层优先选带认证的加密（如 AES-GCM），只加密不校验等于留了篡改口子。</li>\n<li><strong>传输加密。</strong> 全站启用 TLS 1.2 及以上，证书有效并定期轮换；内网与备份链路同样加密，不因可信网络而明文传输。</li>\n<li><strong>选型权衡。</strong> 加密带来密钥依赖、性能损耗与检索困难：高基数字段不追求可查询，常用检索字段可用带密钥哈希或可搜索加密方案替代。</li>\n</ul>\n\n<h2>密钥管理</h2>\n<p>密钥是加密体系的支点，管理要求高于数据本身：集中托管在 KMS 或专用密钥服务，应用不落盘；定期轮换并保留旧版本以解密历史数据；访问密钥走最小权限与审计。</p>\n\n<pre class=\"code\"><code># 生成 256 位随机密钥并保存到受限路径\nopenssl rand -base64 32\n\n# 以环境变量注入密钥，禁止写死在代码或仓库里\nDB_ENC_KEY=rotate-every-90-days python app.py</code></pre>\n\n<h2>备份与销毁</h2>\n<ul>\n<li><strong>备份。</strong> 按多副本、异地、离线思路（如 3-2-1）执行，备份按同级数据加密；定期恢复演练，未验证过的备份不算备份。</li>\n<li><strong>销毁。</strong> 到期数据按留存策略删除；介质销毁用覆盖或物理销毁，逻辑删除要确认云侧副本与备份一并处置。</li>\n<li><strong>匿名化。</strong> 需要保留统计价值时用脱敏或匿名化替代明文留存，降低泄露影响。</li>\n</ul>\n\n<h2>合规证据留存</h2>\n<ul>\n<li>保留访问、导出、授权与变更日志，时间同步，防篡改存储。</li>\n<li>按监管要求确定留存周期，能回答谁在何时访问了什么。</li>\n<li>定期输出分级清单、权限矩阵与加密覆盖报告，作为审计与检查证据。</li>\n</ul>\n\n<div class=\"callout warn\">\n  <div class=\"callout-title\">加密不等于安全</div>\n  <p>密钥明文化、备份未加密、日志无留存时，加密只是形式。数据安全是分级、加密、权限、审计与销毁共同构成的生命周期管理。</p>\n</div>"
+},
+{
+  "id": "cloud-security",
+  "title": "云安全基础：责任共担与基线",
+  "cat": "ops",
+  "summary": "从责任共担到身份权限、存储网络、日志监控与误配置审计，给出云上安全基线清单。",
+  "tags": [
+    "云安全",
+    "IAM",
+    "基线",
+    "CSPM"
+  ],
+  "updated": "2026-12-16",
+  "read": 7,
+  "body": "<h2>责任共担模型</h2>\n<p>云安全既不是“上了云就安全”，也不是“厂商全兜底”。责任边界按服务形态划分：厂商负责物理机房、虚拟化与云平台本身，客户负责自己配置的部分——操作系统、应用、数据与身份。服务越偏托管，厂商承担越多，但配置与数据安全永远在客户一侧。</p>\n\n<div class=\"table-wrap\">\n<table>\n<thead><tr><th>服务形态</th><th>厂商负责</th><th>客户负责</th></tr></thead>\n<tbody>\n<tr><td>IaaS 虚机</td><td>机房、网络、虚拟化</td><td>系统补丁、应用、数据、身份</td></tr>\n<tr><td>PaaS 托管服务</td><td>平台与运行时</td><td>应用代码、数据、访问策略</td></tr>\n<tr><td>SaaS 成品软件</td><td>全部技术栈</td><td>账号、权限、数据内容</td></tr>\n</tbody>\n</table>\n</div>\n\n<h2>身份与权限（IAM）</h2>\n<ul>\n<li><strong>最小权限。</strong> 按角色与场景授权，用临时凭证替代长期密钥；根账号只做一次性初始化并妥善保管。</li>\n<li><strong>强制 MFA。</strong> 所有人类账号开启多因素认证，运维跳板同样适用，不设例外账号。</li>\n<li><strong>密钥治理。</strong> 访问密钥定期轮换、禁止写入代码仓库；用密钥管理服务承载服务间凭证。</li>\n<li><strong>定期复核。</strong> 每月审查权限与闲置账号，权限变更走审批并留痕。</li>\n</ul>\n\n<h2>存储与网络基线</h2>\n<ul>\n<li><strong>存储。</strong> 对象存储默认私有，禁止公开读写桶；开启版本控制与加密；跨账号授权逐一复核。</li>\n<li><strong>网络。</strong> 管理端口不向 0.0.0.0/0 开放；安全组按最小端口与来源设计；数据库放私有子网，应用经负载均衡暴露。</li>\n<li><strong>纵深。</strong> Web 入口挂 WAF，主机层用防火墙与安全组双重控制，内网服务不绑定公网 IP。</li>\n</ul>\n\n<h2>监控与日志</h2>\n<ul>\n<li>开启云审计日志并集中留存，覆盖管理操作、数据访问与权限变更。</li>\n<li>对登录异常、权限变更、存储公开化等关键事件设置告警，接入统一安全运营流程。</li>\n<li>日志时间同步、防篡改，保留周期满足合规要求。</li>\n</ul>\n\n<pre class=\"code\"><code># 示例：列出对象存储桶并逐个检查公开状态（命令以云厂商为准）\naws s3api list-buckets --query \"Buckets[].Name\"\n\n# 示例：查询安全组中面向公网开放的入站规则\naws ec2 describe-security-groups --query \"SecurityGroups[].GroupName\"</code></pre>\n\n<h2>误配置审计</h2>\n<p>云上多数事件源于误配置而非零日漏洞：公开桶、过宽的安全组、缺失 MFA。用 CSPM 类工具按 CIS 等基线持续扫描，并把检查前移到 IaC 阶段——模板不合规就不允许部署，形成发现、修复、复测的闭环。</p>\n\n<div class=\"callout warn\">\n  <div class=\"callout-title\">配置漂移比想象中普遍</div>\n  <p>一次临时开端口、一个测试桶都可能成为突破口。基线扫描要持续运行，而不是只在项目验收时跑一次。</p>\n</div>"
+}
 ];
 
 window.KB_ARTICLES_A = KB_ARTICLES_A;
